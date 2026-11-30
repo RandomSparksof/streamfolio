@@ -58,6 +58,13 @@ class WatchHistory(models.Model):
     episode = models.PositiveSmallIntegerField(null=True, blank=True)
     resume_minutes = models.PositiveIntegerField(null=True, blank=True)
 
+    imported_key = models.CharField(max_length=64, null=True, blank=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user", "imported_key"), name="unique_imported_watch"),
+        ]
+
     @property
     def viewing_status(self):
         return self.status or ("planned" if self.watch_later else "watched")

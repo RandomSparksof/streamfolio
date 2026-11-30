@@ -2,11 +2,13 @@ from collections import defaultdict
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
+from secrets import token_urlsafe
 
 from django.conf import settings as app_settings
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordResetView
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -21,6 +23,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from .beta import invite_digest
 from .discovery import MODES, recommendations
 from .forms import BetaFeedbackForm, DeleteAccountForm, PreferencesForm, SignupForm, SubscriptionForm, WatchForm
+from .history_import import PROVIDERS, import_history, review_history
 from .models import BetaFeedback, BetaInvite, BetaVisit, Preferences, Subscription, User, WatchHistory
 from .release_calendar import REGIONS, TIME_ZONES, streaming_releases
 from .serializers import UserSerializer, WatchHistorySerializer
@@ -131,6 +134,54 @@ def status_filter(status):
 def due_soon(user):
     today = timezone.localdate()
     return Subscription.objects.filter(user=user, renewal__range=(today, today + timedelta(days=30))).order_by("renewal")
+
+
+@login_required
+@never_cache
+def streaming_services(request):
+    context = {"providers": PROVIDERS}
+    active = request.session.get("history_import_preview")
+    if request.method == "POST":
+        if request.POST.get("action") in {"confirm", "cancel"}:
+            if not active or request.POST.get("preview_id") != active:
+                context["error"] = "This preview expired or was replaced. Upload the file again."
+                return render(request, "core/streaming_services.html", context)
+            review = cache.get(active) if active else None
+            if request.POST.get("action") == "cancel":
+                if active:
+                    cache.delete(active)
+                request.session.pop("history_import_preview", None)
+                return redirect("streaming-services")
+            if not review or review["user"] != request.user.pk:
+                context["error"] = "This preview expired. Upload the file again."
+            else:
+                import_history(request.user, review["provider"], review["rows"])
+                cache.delete(active)
+                request.session.pop("history_import_preview", None)
+                return redirect("history")
+        else:
+            provider = request.POST.get("provider", "")
+            upload = request.FILES.get("history_file")
+            if provider not in PROVIDERS or upload is None:
+                context["error"] = "Select a streaming service and choose a CSV."
+            else:
+                try:
+                    rows, rejected, duplicates = review_history(upload, provider, timezone.localdate())
+                except ValueError as exc:
+                    context["error"] = str(exc)
+                else:
+                    if active:
+                        cache.delete(active)
+                    key = f"history-import:{token_urlsafe(24)}"
+                    cache.set(key, {"provider": provider, "rows": rows, "user": request.user.pk}, 900)
+                    request.session["history_import_preview"] = key
+                    existing = set(entries_for(request.user).filter(imported_key__in=rows).values_list("imported_key", flat=True))
+                    context.update({
+                        "review_ready": True, "preview_id": key, "provider_name": PROVIDERS[provider][0],
+                        "sample": list(rows.values())[:10], "new_rows": len(rows) - len(existing),
+                        "rejected": rejected, "duplicates": duplicates + len(existing),
+                    })
+    return render(request, "core/streaming_services.html", context)
 
 
 @login_required

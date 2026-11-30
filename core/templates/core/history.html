@@ -12,7 +12,7 @@
 <button class="button small">Apply</button><a href="{% url 'history' %}">Reset</a>
 </form>
 <section class="panel" aria-label="Watch entries">
-{% for entry in entries %}<article class="row"><div><strong>{{ entry.title }}</strong><small>{{ entry.service_name }} · {{ entry.get_content_type_display }} · {% if entry.status %}{{ entry.get_status_display }}{% elif entry.watch_later %}Watch later{% else %}Watched{% endif %}{% if entry.rating != None %} · {{ entry.rating }}/10{% endif %}</small>{% if entry.notes %}<p>{{ entry.notes|linebreaksbr }}</p>{% endif %}</div>
+{% for entry in entries %}<article class="row"><div><strong>{{ entry.title }}</strong><small>{{ entry.service_name }} · {% if entry.imported_key %}{{ entry.watched_at|date:"M j, Y" }} · Imported{% else %}{{ entry.get_content_type_display }}{% endif %} · {% if entry.status %}{{ entry.get_status_display }}{% elif entry.watch_later %}Watch later{% else %}Watched{% endif %}{% if entry.rating != None %} · {{ entry.rating }}/10{% endif %}</small>{% if entry.notes %}<p>{{ entry.notes|linebreaksbr }}</p>{% endif %}</div>
 <a href="{% url 'watch-edit' entry.pk %}">Edit<span class="sr-only"> {{ entry.title }}</span></a></article>
 {% empty %}<p>No titles match. <a href="{% url 'watch-add' %}">Add a title manually</a> or <a href="{% url 'history' %}">clear filters</a>.</p>{% endfor %}
 </section>

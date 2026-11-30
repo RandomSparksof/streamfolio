@@ -1,0 +1,34 @@
+{% extends "core/dashboard.html" %}
+{% block title %}Streaming services · StreamFolio{% endblock %}
+{% block content %}
+<h1>Streaming services</h1>
+<p>Bring viewing history into your private StreamFolio watch log.</p>
+{% if error %}<p class="errorlist" role="alert">{{ error }}</p>{% endif %}
+{% if review_ready %}
+<section class="panel">
+<h2>Review your {{ provider_name }} import</h2>
+<p>{{ new_rows }} new · {{ duplicates }} duplicates · {{ rejected }} invalid rows</p>
+{% for title, date in sample %}<div class="row"><strong>{{ title }}</strong><span>{{ date }}</span></div>{% endfor %}
+<form method="post" class="actions">{% csrf_token %}
+<input type="hidden" name="preview_id" value="{{ preview_id }}">
+<button class="button" name="action" value="confirm">Import history</button>
+<button class="button secondary" name="action" value="cancel">Cancel</button>
+</form>
+</section>
+{% else %}
+<section class="panel editor">
+<h2>Import a CSV</h2>
+<p><strong>Netflix:</strong> Open <a href="https://help.netflix.com/en/node/101917">Netflix’s viewing activity instructions</a>, sign in on Netflix, select your profile, and choose <strong>Download all</strong>.</p>
+<p><strong>Other services:</strong> Prepare a UTF-8 CSV with <code>Title,Date</code> columns. Use dates like <code>2026-11-30</code>. Select the service the rows came from.</p>
+<form class="stack" enctype="multipart/form-data" method="post">{% csrf_token %}
+<p><label for="provider">Streaming service</label><select id="provider" name="provider">{% for id, provider in providers.items %}<option value="{{ id }}">{{ provider.0 }}</option>{% endfor %}</select></p>
+<p><label for="history-file">Viewing history CSV</label><input id="history-file" name="history_file" type="file" accept=".csv,text/csv" required></p>
+<button class="button">Preview import</button>
+</form>
+</section>
+<section class="panel"><h2>Open your streaming service</h2>
+<p>Sign in directly with your provider to view its account information. Importing a file adds viewing records once. Automatic account sync is unavailable.</p>
+{% for id, provider in providers.items %}<div class="row"><a href="{{ provider.1 }}">{{ provider.0 }}</a></div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}
