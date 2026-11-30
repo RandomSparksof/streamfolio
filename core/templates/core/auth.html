@@ -3,7 +3,8 @@
 {% block content %}
 <section class="auth panel">
 <h1>{{ heading }}</h1>
-{% if invite_only %}<p>Use the invitation code and email address you received from StreamFolio.</p>{% endif %}
+{% if invite_only %}<p>Use the email address and code from your beta invite. After creating your profile, you’ll see the streaming setup options.</p>
+{% elif signup %}<p>After creating your profile, you’ll see the streaming setup options.</p>{% endif %}
 <form method="post" class="stack">{% csrf_token %}{{ form.as_p }}
 {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 <button class="button">{{ heading }}</button>

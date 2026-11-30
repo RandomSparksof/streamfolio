@@ -1,43 +1,14 @@
 {% extends "core/dashboard.html" %}
-{% block title %}Streaming services · StreamFolio{% endblock %}
+{% block title %}Streaming setup · StreamFolio{% endblock %}
 {% block content %}
-<h1>Streaming services</h1>
-<p>Bring viewing history into your private StreamFolio watch log.</p>
-{% if error %}<p class="errorlist" role="alert">{{ error }}</p>{% endif %}
-{% if review_ready %}
-<section class="panel">
-<h2>Review your {{ provider_name }} import</h2>
-<p>{{ new_rows }} new · {{ duplicates }} duplicates · {{ rejected }} invalid rows</p>
-{% for title, date in sample %}<div class="row"><strong>{{ title }}</strong><span>{{ date }}</span></div>{% endfor %}
-<form method="post" class="actions">{% csrf_token %}
-<input type="hidden" name="preview_id" value="{{ preview_id }}">
-<button class="button" name="action" value="confirm">Import history</button>
-<button class="button secondary" name="action" value="cancel">Cancel</button>
-</form>
-</section>
-{% else %}
-<section class="panel editor">
-<h2>Paste viewing history</h2>
-<p>Open your provider in another tab, sign in there, and copy the visible titles and dates from your viewing history. Paste them here and review the dated entries before saving.</p>
-<div class="actions">{% for id, provider in providers.items %}{% if id == "netflix" or id == "prime-video" %}<a href="{{ provider.1 }}" target="_blank" rel="noopener">{{ provider.0 }} history ↗</a>{% endif %}{% endfor %}</div>
-<form class="stack" method="post">{% csrf_token %}
-<p><label for="paste-provider">Streaming service</label><select id="paste-provider" name="provider">{% for id, provider in providers.items %}<option value="{{ id }}">{{ provider.0 }}</option>{% endfor %}</select></p>
-<p><label for="history-text">Copy and paste dated titles</label><textarea id="history-text" name="history_text" rows="6" maxlength="100000" required></textarea></p>
-<p class="muted">Copy the dates along with the titles. For plain text, put the date on its own line above the titles. Paste viewing entries only.</p>
-<button class="button">Preview pasted history</button>
-</form>
-</section>
-<details class="panel editor"><summary>Import a CSV instead</summary>
-<p>Netflix explains how to download <a href="https://help.netflix.com/en/node/101917">profile viewing activity</a>. For other services, prepare a UTF-8 CSV with <code>Title,Date</code> columns and ISO dates.</p>
-<form class="stack" enctype="multipart/form-data" method="post">{% csrf_token %}
-<p><label for="provider">Streaming service</label><select id="provider" name="provider">{% for id, provider in providers.items %}<option value="{{ id }}">{{ provider.0 }}</option>{% endfor %}</select></p>
-<p><label for="history-file">Viewing history CSV</label><input id="history-file" name="history_file" type="file" accept=".csv,text/csv" required></p>
-<button class="button">Preview file</button>
-</form>
-</details>
-<details class="panel"><summary>Other provider sites and help</summary>
-<p>Some providers show only recent titles or omit watch dates. You can <a href="{% url 'watch-add' %}">log titles individually</a> when the provider page has no dated history.</p>
-{% for id, provider in providers.items %}<div class="row"><a href="{{ provider.1 }}" target="_blank" rel="noopener">{{ provider.0 }}</a></div>{% endfor %}
-</details>
-{% endif %}
+<div class="heading"><h1>Streaming setup</h1><a class="button secondary" href="{% url 'overview' %}">Go to dashboard</a></div>
+<p>Open the streaming service you already use. If it asks you to sign in, enter your credentials on that service’s website.</p>
+<section class="panel"><h2>Open a streaming service</h2>
+<p class="muted">Account linking is still in development. These links open your provider in a new tab. Viewing history stays with your provider.</p>
+<div class="provider-grid">
+<a class="panel provider-card" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener noreferrer"><strong>Netflix</strong><span>Open Netflix ↗</span></a>
+<a class="panel provider-card" href="https://www.primevideo.com/settings/watch-history" target="_blank" rel="noopener noreferrer"><strong>Prime Video</strong><span>Open Prime Video ↗</span></a>
+<a class="panel provider-card" href="https://www.disneyplus.com/login" target="_blank" rel="noopener noreferrer"><strong>Disney+</strong><span>Open Disney+ ↗</span></a>
+</div></section>
+<p>You can start with the <a href="{% url 'release-calendar' %}">release calendar</a> or <a href="{% url 'subscriptions' %}">track your subscriptions</a> while account linking is in development.</p>
 {% endblock %}

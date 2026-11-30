@@ -1,23 +1,38 @@
 {% extends "core/base.html" %}
+{% load static %}
 {% block title %}StreamFolio — Your streaming, in one place{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero landing">
 <div>
-<h1>Your streaming,<br><em>in one place.</em></h1>
-<p>See what you spend, what you watch, and which services are about to renew.</p>
-<div class="actions"><a class="button" href="{% url 'signup' %}">{% if beta_invite_only %}Join with an invite{% else %}Create your account{% endif %} <span aria-hidden="true">↗</span></a><a class="secondary button" href="#preview">See the dashboard</a></div>
+<h1>What’s on.<br><em>What you spend.</em></h1>
+<p>Find upcoming episodes, keep a private watchlist, and see which subscriptions renew next.</p>
+<div class="actions">
+{% if user.is_authenticated %}<a class="button" href="{% url 'streaming-services' %}">Open streaming setup <span aria-hidden="true">↗</span></a>
+{% else %}<a class="button" href="{% url 'signup' %}">Create your profile <span aria-hidden="true">↗</span></a>{% endif %}
+<a class="button secondary" href="#signup-walkthrough">See how it works</a>
 </div>
-<div class="showcase" id="preview">
-<div class="showcase-top"><strong>Streaming overview</strong><span>Demo data</span></div>
-<div class="feature-art"><div><small>CONTINUE WATCHING</small><strong>Signal at Dawn</strong><span>Season 1 · Episode 3</span></div></div>
-<div class="preview-grid"><div><small>WATCHLIST</small><strong>8 titles</strong></div><div><small>MONTHLY SPEND</small><strong>$26.98</strong></div></div>
-<div class="preview-renewal"><span>Next renewal</span><strong>Sample Plus · Dec 8</strong></div>
+{% if beta_invite_only and not user.is_authenticated %}<p class="landing-note">Invite code required for the beta.</p>{% endif %}
+</div>
+<div class="showcase" id="signup-walkthrough">
+<h2>Watch the signup walkthrough</h2>
+<video class="walkthrough-video" controls playsinline preload="metadata" poster="{% static 'core/signup-preview.jpg' %}" aria-label="StreamFolio signup walkthrough">
+<source src="{% static 'core/signup-walkthrough.mp4' %}" type="video/mp4">
+</video>
+<p class="landing-note">A silent walkthrough with on-screen steps.</p>
 </div>
 </section>
-<section class="features" aria-label="StreamFolio features">
-<article><span aria-hidden="true">✦</span><h2>Discover</h2><p>{% if beta_invite_only %}See upcoming episodes, their streaming platforms, and listed release times.{% else %}Stay close to your favorites or explore a different genre with three recommendation modes.{% endif %}</p></article>
-<article><span aria-hidden="true">▷</span><h2>Track</h2><p>Keep your watchlist, episode progress, ratings, and private notes together.</p></article>
-<article><span aria-hidden="true">◷</span><h2>Manage</h2><p>See recurring costs, upcoming renewals, and what you’ve watched on each service.</p></article>
+<section class="features" aria-label="Why use StreamFolio">
+<article><span aria-hidden="true">◷</span><h2>Catch the next episode</h2><p>Browse releases by day and see the listed streaming platform and time.</p></article>
+<article><span aria-hidden="true">▷</span><h2>Keep your place</h2><p>Keep a private watchlist, episode progress, and notes in one place.</p></article>
+<article><span aria-hidden="true">✦</span><h2>See what renews next</h2><p>Compare monthly costs and renewal dates across your subscriptions.</p></article>
 </section>
-<section class="onboard"><h2>Get started in three steps</h2><ol><li>{% if beta_invite_only %}Create your account with your invitation code.{% else %}Create your account.{% endif %}</li><li>Add a title or a subscription.</li><li>Add recent viewing and review your upcoming renewals.</li></ol></section>
+<section class="onboard">
+<h2>From signup to streaming setup</h2>
+<div class="onboard-previews">
+<figure class="panel"><img src="{% static 'core/signup-preview.jpg' %}" alt="StreamFolio profile creation form with invitation code, username, and email fields" width="900" height="760" loading="lazy"><figcaption><strong>Create your profile</strong><span>Use your beta invite to set up your StreamFolio account.</span></figcaption></figure>
+<figure class="panel"><img src="{% static 'core/setup-preview.jpg' %}" alt="StreamFolio setup page with buttons to open Netflix, Prime Video, and Disney Plus" width="900" height="760" loading="lazy"><figcaption><strong>Open your streaming service</strong><span>Choose a provider. Account linking and history transfers are still in development.</span></figcaption></figure>
+</div>
+{% if user.is_authenticated %}<a class="button" href="{% url 'streaming-services' %}">Open streaming setup</a>
+{% else %}<a class="button" href="{% url 'signup' %}">Create your profile</a>{% endif %}
+</section>
 {% endblock %}

@@ -2,20 +2,18 @@ from collections import defaultdict
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
-from secrets import token_urlsafe
 
 from django.conf import settings as app_settings
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordResetView
-from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -23,7 +21,6 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from .beta import invite_digest
 from .discovery import MODES, recommendations
 from .forms import BetaFeedbackForm, DeleteAccountForm, PreferencesForm, SignupForm, SubscriptionForm, WatchForm
-from .history_import import PROVIDERS, import_history, review_history, review_pasted_history
 from .models import BetaFeedback, BetaInvite, BetaVisit, Preferences, Subscription, User, WatchHistory
 from .release_calendar import REGIONS, TIME_ZONES, streaming_releases
 from .serializers import UserSerializer, WatchHistorySerializer
@@ -60,7 +57,7 @@ def signup(request):
             form.add_error(None, "This username or email is already in use.")
         if not form.errors:
             login(request, user)
-            return redirect("overview")
+            return redirect("streaming-services")
     return render(request, "core/auth.html", {
         "form": form, "heading": "Create your account", "signup": True,
         "invite_only": app_settings.BETA_INVITE_ONLY,
@@ -137,58 +134,9 @@ def due_soon(user):
 
 
 @login_required
-@never_cache
+@require_safe
 def streaming_services(request):
-    context = {"providers": PROVIDERS}
-    active = request.session.get("history_import_preview")
-    if request.method == "POST":
-        if request.POST.get("action") in {"confirm", "cancel"}:
-            if not active or request.POST.get("preview_id") != active:
-                context["error"] = "This preview expired or was replaced. Paste the history or choose the file again."
-                return render(request, "core/streaming_services.html", context)
-            review = cache.get(active) if active else None
-            if request.POST.get("action") == "cancel":
-                if active:
-                    cache.delete(active)
-                request.session.pop("history_import_preview", None)
-                return redirect("streaming-services")
-            if not review or review["user"] != request.user.pk:
-                context["error"] = "This preview expired. Paste the history or choose the file again."
-            else:
-                import_history(request.user, review["provider"], review["rows"])
-                cache.delete(active)
-                request.session.pop("history_import_preview", None)
-                return redirect("history")
-        else:
-            provider = request.POST.get("provider", "")
-            upload = request.FILES.get("history_file")
-            pasted = request.POST.get("history_text", "").strip()
-            if provider not in PROVIDERS or (upload is None and not pasted):
-                context["error"] = "Select a streaming service and paste viewing history or choose a CSV."
-            elif upload is not None and pasted:
-                context["error"] = "Choose pasted history or a CSV for each import."
-            else:
-                try:
-                    today = timezone.localdate()
-                    if pasted:
-                        rows, rejected, duplicates = review_pasted_history(pasted, provider, today)
-                    else:
-                        rows, rejected, duplicates = review_history(upload, provider, today)
-                except ValueError as exc:
-                    context["error"] = str(exc)
-                else:
-                    if active:
-                        cache.delete(active)
-                    key = f"history-import:{token_urlsafe(24)}"
-                    cache.set(key, {"provider": provider, "rows": rows, "user": request.user.pk}, 900)
-                    request.session["history_import_preview"] = key
-                    existing = set(entries_for(request.user).filter(imported_key__in=rows).values_list("imported_key", flat=True))
-                    context.update({
-                        "review_ready": True, "preview_id": key, "provider_name": PROVIDERS[provider][0],
-                        "sample": list(rows.values())[:10], "new_rows": len(rows) - len(existing),
-                        "rejected": rejected, "duplicates": duplicates + len(existing),
-                    })
-    return render(request, "core/streaming_services.html", context)
+    return render(request, "core/streaming_services.html")
 
 
 @login_required

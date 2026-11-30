@@ -27,7 +27,7 @@ class MVPTests(TestCase):
     @override_settings(BETA_INVITE_ONLY=False)
     def test_public_home_and_signup(self):
         page = self.client.get(reverse("home"))
-        self.assertContains(page, "Demo data")
+        self.assertContains(page, "Watch the signup walkthrough")
         self.assertContains(page, reverse("signup"))
         self.assertNotContains(page, "Private old record")
         self.assertRedirects(
@@ -37,7 +37,7 @@ class MVPTests(TestCase):
             "username": "newviewer", "email": "new@example.test",
             "password1": "New-viewer-password-55", "password2": "New-viewer-password-55",
         })
-        self.assertRedirects(result, reverse("overview"))
+        self.assertRedirects(result, reverse("streaming-services"))
         self.assertContains(self.client.get(reverse("overview")), "No titles in progress")
 
     def test_watch_crud_filters_and_privacy(self):
@@ -147,7 +147,7 @@ class BetaTests(TestCase):
         code = self.issue_invite()
         self.assertContains(self.signup("wrong"), "This code is invalid")
         self.assertContains(self.signup(code, email="someone@example.test"), "This code is invalid")
-        self.assertRedirects(self.signup(code), reverse("overview"))
+        self.assertRedirects(self.signup(code), reverse("streaming-services"))
         record = BetaInvite.objects.get(code_hash=invite_digest(code))
         self.assertEqual(record.redeemed_by.email, self.email)
         self.assertContains(self.client.get(reverse("overview")), "Set up your streaming overview")
@@ -167,7 +167,7 @@ class BetaTests(TestCase):
 
     @override_settings(EMAIL_HOST="test.invalid", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_recovery_changes_password_via_email(self):
-        self.assertRedirects(self.signup(self.issue_invite()), reverse("overview"))
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("streaming-services"))
         self.client.logout()
         self.assertRedirects(
             self.client.post(reverse("password_reset"), {"email": self.email}),
@@ -188,10 +188,11 @@ class BetaTests(TestCase):
         self.assertContains(self.client.get(reverse("password_reset")), "Contact beta support", status_code=503)
 
     def test_report_and_account_deletion(self):
-        self.assertRedirects(self.signup(self.issue_invite()), reverse("overview"))
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("streaming-services"))
         user = User.objects.get(email=self.email)
         for service in ("One", "Two"):
             Subscription.objects.create(service=service, user=user, cadence="monthly")
+        self.client.get(reverse("overview"))
         BetaVisit.objects.create(user=user, day=timezone.localdate() + timedelta(days=1))
         self.client.post(reverse("beta-feedback"), {"changed_renewal": "yes"})
         result = StringIO()
@@ -213,7 +214,7 @@ class BetaTests(TestCase):
     @patch("core.email_backend.requests.post")
     def test_recovery_dispatches_through_https_backend(self, post):
         post.return_value.status_code = 200
-        self.assertRedirects(self.signup(self.issue_invite()), reverse("overview"))
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("streaming-services"))
         self.client.logout()
         self.assertRedirects(
             self.client.post(reverse("password_reset"), {"email": self.email}),
@@ -224,3 +225,12 @@ class BetaTests(TestCase):
         self.assertEqual(endpoint, "https://api.resend.com/emails")
         self.assertEqual(payload["to"], [self.email])
         self.assertIn("/password/reset/", payload["text"])
+
+    def test_streaming_setup_drops_paste_and_upload(self):
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("streaming-services"))
+        page = self.client.get(reverse("streaming-services"))
+        self.assertContains(page, "Open Netflix")
+        self.assertContains(page, "Account linking is still in development.")
+        self.assertNotContains(page, 'name="history_text"')
+        self.assertNotContains(page, 'name="history_file"')
+        self.assertEqual(self.client.post(reverse("streaming-services"), {"history_text": "old workflow"}).status_code, 405)
