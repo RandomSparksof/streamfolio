@@ -1,0 +1,41 @@
+{% extends "core/dashboard.html" %}
+{% load tz %}
+{% block title %}Release calendar · StreamFolio{% endblock %}
+{% block content %}
+<div class="heading"><h1>Release calendar</h1><a href="{% querystring date=today|date:'Y-m-d' %}">Today</a></div>
+<p>Upcoming streaming episodes and their listed platforms.</p>
+<nav class="calendar-nav" aria-label="Calendar weeks">
+<a href="{% querystring date=previous_week|date:'Y-m-d' %}">← Previous week</a>
+<a href="{% querystring date=next_week|date:'Y-m-d' %}">Next week →</a>
+</nav>
+<nav class="calendar-week" aria-label="Choose a date">
+{% for date in week %}
+<a href="{% querystring date=date|date:'Y-m-d' %}" {% if date == day %}aria-current="page"{% endif %} aria-label="{{ date|date:'l, F j' }}">
+<span>{{ date|date:"D" }}</span><strong>{{ date|date:"j" }}</strong></a>
+{% endfor %}
+</nav>
+<form class="panel filters" method="get" aria-label="Release calendar filters">
+<label>Release date<input type="date" name="date" value="{{ day|date:'Y-m-d' }}"></label>
+<label>Region<select name="region">{% for value, label in regions.items %}<option value="{{ value }}" {% if value == region %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Time zone<select name="tz">{% for value, label in zones.items %}<option value="{{ value }}" {% if value == zone %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Platform<select name="platform"><option value="">All platforms</option>{% for name in platforms %}<option {% if platform == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label class="calendar-check"><input type="checkbox" name="tracked" value="1" {% if tracked_only %}checked{% endif %}> My tracked shows</label>
+<button class="button small">Apply</button>
+</form>
+<section class="panel" aria-label="Streaming episode releases">
+<h2>{{ day|date:"l, F j, Y" }}</h2>
+{% if feed_unavailable %}
+<p>The schedule feed is temporarily unavailable. <a href="{% querystring date=day|date:'Y-m-d' %}">Try again</a>.</p>
+{% else %}
+{% for release in releases %}
+<article class="row"><div><strong>{{ release.show }}</strong>
+<small>{% if release.season != None %}S{{ release.season }}{% endif %}{% if release.number != None %} E{{ release.number }}{% endif %}{% if release.episode %} · {{ release.episode }}{% endif %}</small>
+</div><div class="release-platform"><strong>{{ release.platform }}</strong>
+<small>{% if release.time %}{% localtime off %}{{ release.time|date:"D g:i A T" }}{% endlocaltime %}{% else %}Time unconfirmed{% endif %}{% if release.global_release %} · Global listing{% endif %}</small>
+</div></article>
+{% empty %}<p>No streaming episodes are listed for this date and filters.</p>{% endfor %}
+{% endif %}
+</section>
+<p class="muted">Dates follow the provider listing. Times use the selected time zone and may fall on a different day. Global listings may vary by country.</p>
+<p class="muted">Schedule data from <a href="https://www.tvmaze.com/">TVmaze</a>, shown with regional filtering and local time conversion under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Listings show episode releases. To confirm current playback availability, check the platform.</p>
+{% endblock %}

@@ -37,6 +37,7 @@ urlpatterns = [
     path("login/", auth.LoginView.as_view(template_name="core/auth.html", extra_context={"heading": "Sign in"}), name="login"),
     path("logout/", auth.LogoutView.as_view(), name="logout"),
     path("dashboard/", views.overview, name="overview"),
+    path("dashboard/calendar/", views.calendar, name="release-calendar"),
     path("dashboard/discover/", views.discover, name="discover"),
     path("dashboard/history/", views.history, name="history"),
     path("dashboard/history/add/", views.watch_edit, name="watch-add"),

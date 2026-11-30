@@ -5,6 +5,7 @@
 <nav aria-label="Dashboard">
 <a href="{% url 'overview' %}" {% if request.resolver_match.url_name == 'overview' %}aria-current="page"{% endif %}>Overview</a>
 {% if not beta_invite_only %}<a href="{% url 'discover' %}" {% if request.resolver_match.url_name == 'discover' %}aria-current="page"{% endif %}>Discover</a>{% endif %}
+<a href="{% url 'release-calendar' %}" {% if request.resolver_match.url_name == 'release-calendar' %}aria-current="page"{% endif %}>Calendar</a>
 <a href="{% url 'history' %}" {% if request.resolver_match.url_name == 'history' %}aria-current="page"{% endif %}>Watchlist &amp; history</a>
 <a href="{% url 'subscriptions' %}" {% if request.resolver_match.url_name == 'subscriptions' %}aria-current="page"{% endif %}>Subscriptions</a>
 <a href="{% url 'settings' %}" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}>Settings</a>

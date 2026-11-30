@@ -1,5 +1,6 @@
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings as app_settings
@@ -21,6 +22,7 @@ from .beta import invite_digest
 from .discovery import MODES, recommendations
 from .forms import BetaFeedbackForm, DeleteAccountForm, PreferencesForm, SignupForm, SubscriptionForm, WatchForm
 from .models import BetaFeedback, BetaInvite, BetaVisit, Preferences, Subscription, User, WatchHistory
+from .release_calendar import REGIONS, TIME_ZONES, streaming_releases
 from .serializers import UserSerializer, WatchHistorySerializer
 
 
@@ -144,6 +146,43 @@ def overview(request):
         "planned": entries.filter(status_filter("planned")).count(),
         "completed": entries.filter(status_filter("watched")).count(),
         "renewals": due_soon(request.user)[:5],
+    })
+
+
+@login_required
+def calendar(request):
+    prefs = Preferences.objects.filter(user=request.user).first()
+    region = request.GET.get("region", prefs.region if prefs else "US")
+    if region not in REGIONS:
+        region = "US"
+    default_zone = "Europe/London" if region == "GB" else "America/Chicago"
+    zone = request.GET.get("tz", default_zone)
+    if zone not in TIME_ZONES:
+        zone = default_zone
+    today = timezone.localdate(timezone=ZoneInfo(zone))
+    try:
+        day = date.fromisoformat(request.GET.get("date", ""))
+    except ValueError:
+        day = today
+    if abs((day - today).days) > 90:
+        day = today
+    week_start = day - timedelta(days=day.weekday())
+    week = [week_start + timedelta(days=offset) for offset in range(7)]
+    releases = streaming_releases(day, region, zone)
+    platform = request.GET.get("platform", "")
+    tracked_only = request.GET.get("tracked") == "1"
+    platforms = sorted({item["platform"] for item in releases or []}, key=str.casefold)
+    filtered = releases or []
+    if platform:
+        filtered = [item for item in filtered if item["platform"] == platform]
+    if tracked_only:
+        tracked = {title.strip().casefold() for title in entries_for(request.user).values_list("title", flat=True)}
+        filtered = [item for item in filtered if item["show"].strip().casefold() in tracked]
+    return render(request, "core/calendar.html", {
+        "day": day, "week": week, "today": today, "region": region, "regions": REGIONS,
+        "zone": zone, "zones": TIME_ZONES, "platform": platform, "platforms": platforms,
+        "releases": filtered, "feed_unavailable": releases is None, "tracked_only": tracked_only,
+        "previous_week": day - timedelta(days=7), "next_week": day + timedelta(days=7),
     })
 
 
