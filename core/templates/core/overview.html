@@ -2,6 +2,14 @@
 {% block title %}Overview · StreamFolio{% endblock %}
 {% block content %}
 <div class="heading"><h1>Overview</h1><a class="button" href="{% url 'watch-add' %}">Add a title</a></div>
+{% if beta_invite_only %}
+<section class="panel"><h2>Set up your streaming overview</h2>
+<ol>
+<li><a href="{% url 'subscription-add' %}">Add your streaming subscriptions</a> · {{ setup_services }} added</li>
+<li><a href="{% url 'watch-add' %}?status=watched">Log something you watched</a>{% if setup_watched %} · Done{% endif %}</li>
+<li><a href="{% url 'subscriptions' %}">Review your monthly spend and next renewal</a>{% if not setup_review %} once you add a price and renewal date{% endif %}.</li>
+</ol></section>
+{% endif %}
 <div class="tiles">
 <a class="panel stat" href="{% url 'history' %}?status=planned">Watchlist<strong>{{ planned }}</strong></a>
 <a class="panel stat" href="{% url 'history' %}?status=watched">Watched<strong>{{ completed }}</strong></a>
@@ -16,4 +24,5 @@
 {% for renewal in renewals %}<div class="row"><strong>{{ renewal.service }}</strong><a href="{% url 'subscription-edit' renewal.pk %}">{{ renewal.renewal|date:"M j, Y" }}</a></div>
 {% empty %}<p>No renewals in the next 30 days. <a href="{% url 'subscription-add' %}">Add a subscription</a>.</p>{% endfor %}
 </section>
+{% if beta_invite_only %}<p><a href="{% url 'beta-feedback' %}">Tell us if this changed a renewal decision</a></p>{% endif %}
 {% endblock %}

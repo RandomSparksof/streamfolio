@@ -1,0 +1,12 @@
+{% extends "core/base.html" %}
+{% block title %}Beta privacy · StreamFolio{% endblock %}
+{% block content %}
+<section class="auth panel">
+<h1>Beta privacy</h1>
+<p>StreamFolio stores your account email and username, the watch records and subscriptions you enter, and your preferences. The app uses a session cookie to keep you signed in.</p>
+<p>Beta measurement uses the dates you visit Overview, the number of subscriptions you add, and optional renewal feedback. These help us evaluate how the beta works.</p>
+<p>Your watch records, notes, and subscription prices are private to your account in the app. Enter only information you want the beta to store. Streaming logins and payment details are unnecessary.</p>
+<p>Use Settings to delete your account and its app data. Copies in provider backups may remain until those backups expire.</p>
+{% if support_email %}<p><a href="mailto:{{ support_email }}">Contact beta support</a></p>{% endif %}
+</section>
+{% endblock %}

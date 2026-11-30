@@ -4,8 +4,8 @@
 <section class="hero">
 <div>
 <h1>Your streaming,<br><em>in one place.</em></h1>
-<p>Find your next watch, keep your place across services, and know what you’re paying before subscriptions renew.</p>
-<div class="actions"><a class="button" href="{% url 'signup' %}">Create your account <span aria-hidden="true">↗</span></a><a class="secondary button" href="#preview">See the dashboard</a></div>
+<p>See what you spend, what you watch, and which services are about to renew.</p>
+<div class="actions"><a class="button" href="{% url 'signup' %}">{% if beta_invite_only %}Join with an invite{% else %}Create your account{% endif %} <span aria-hidden="true">↗</span></a><a class="secondary button" href="#preview">See the dashboard</a></div>
 </div>
 <div class="showcase" id="preview">
 <div class="showcase-top"><strong>Streaming overview</strong><span>Demo data</span></div>
@@ -15,9 +15,9 @@
 </div>
 </section>
 <section class="features" aria-label="StreamFolio features">
-<article><span aria-hidden="true">✦</span><h2>Discover</h2><p>Stay close to your favorites or explore a different genre with three recommendation modes.</p></article>
+<article><span aria-hidden="true">✦</span><h2>Discover</h2><p>{% if beta_invite_only %}Keep a list of titles you want to watch next.{% else %}Stay close to your favorites or explore a different genre with three recommendation modes.{% endif %}</p></article>
 <article><span aria-hidden="true">▷</span><h2>Track</h2><p>Keep your watchlist, episode progress, ratings, and private notes together.</p></article>
 <article><span aria-hidden="true">◷</span><h2>Manage</h2><p>See recurring costs, upcoming renewals, and what you’ve watched on each service.</p></article>
 </section>
-<section class="onboard"><h2>Get started in three steps</h2><ol><li>Create your account.</li><li>Add a title or a subscription.</li><li>Set your genres in Settings and try Discover.</li></ol></section>
+<section class="onboard"><h2>Get started in three steps</h2><ol><li>{% if beta_invite_only %}Create your account with your invitation code.{% else %}Create your account.{% endif %}</li><li>Add a title or a subscription.</li><li>Add recent viewing and review your upcoming renewals.</li></ol></section>
 {% endblock %}

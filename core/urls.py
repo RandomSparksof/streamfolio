@@ -11,6 +11,28 @@ router.register("watch-history", views.WatchHistoryViewSet, basename="watchhisto
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("health/", views.health, name="health"),
+    path("privacy/", views.privacy, name="privacy"),
+    path("account/delete/", views.account_delete, name="account-delete"),
+    path("dashboard/feedback/", views.beta_feedback, name="beta-feedback"),
+    path("password/reset/", views.BetaPasswordResetView.as_view(
+        template_name="core/password_reset.html",
+        email_template_name="core/password_reset_email.txt",
+        subject_template_name="core/password_reset_subject.txt",
+        extra_context={"heading": "Reset your password"},
+    ), name="password_reset"),
+    path("password/reset/sent/", auth.PasswordResetDoneView.as_view(
+        template_name="core/password_reset.html",
+        extra_context={"heading": "Check your email", "message": "If your account can receive a reset link, it will arrive shortly."},
+    ), name="password_reset_done"),
+    path("password/reset/<uidb64>/<token>/", auth.PasswordResetConfirmView.as_view(
+        template_name="core/password_reset.html",
+        extra_context={"heading": "Choose a new password"},
+    ), name="password_reset_confirm"),
+    path("password/reset/complete/", auth.PasswordResetCompleteView.as_view(
+        template_name="core/password_reset.html",
+        extra_context={"heading": "Password changed", "message": "You can sign in with your new password."},
+    ), name="password_reset_complete"),
     path("signup/", views.signup, name="signup"),
     path("login/", auth.LoginView.as_view(template_name="core/auth.html", extra_context={"heading": "Sign in"}), name="login"),
     path("logout/", auth.LogoutView.as_view(), name="logout"),

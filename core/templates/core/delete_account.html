@@ -1,0 +1,10 @@
+{% extends "core/dashboard.html" %}
+{% block title %}Delete account · StreamFolio{% endblock %}
+{% block content %}
+<section class="panel editor">
+<h1>Delete your account</h1>
+<p>This permanently removes your watch history, subscriptions, preferences, and beta feedback from the live app.</p>
+<form class="stack" method="post">{% csrf_token %}{{ form.as_p }}<button class="danger">Delete my account</button></form>
+<p><a href="{% url 'settings' %}">Cancel and return to Settings</a></p>
+</section>
+{% endblock %}

@@ -83,3 +83,26 @@ class Preferences(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     genres = models.CharField(max_length=250, blank=True, help_text="Separate genres with commas.")
     region = models.CharField(max_length=2, choices=[("US", "United States"), ("CA", "Canada"), ("GB", "United Kingdom")], default="US")
+
+
+class BetaInvite(models.Model):
+    email = models.EmailField()
+    code_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+    redeemed_by = models.OneToOneField(User, null=True, blank=True, on_delete=models.CASCADE)
+
+
+class BetaVisit(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    day = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user", "day"), name="unique_beta_visit_day"),
+        ]
+
+
+class BetaFeedback(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    changed_renewal = models.BooleanField()

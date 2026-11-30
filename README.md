@@ -14,7 +14,7 @@ Requires Python 3.12 (tested) and pip. SQLite is used by default.
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
-Open http://127.0.0.1:8000/ and create an account. Go to Settings and enter `Sci-fi`. Discover shows different fictional titles for each mode. Add a title and a subscription to see the dashboard update. The app saves data locally across refreshes. Each account sees its own records.
+Open http://127.0.0.1:8000/. Beta sign-up is invite-only by default. Generate a local invitation using the command below, or run `BETA_INVITE_ONLY=false python manage.py runserver` for synthetic testing of open signup and the demo catalog. In open local mode, set your genres to `Sci-fi` in Settings and try Discover. Each account sees only its own records.
 
 | Route | Purpose |
 | --- | --- |
@@ -30,7 +30,7 @@ Open http://127.0.0.1:8000/ and create an account. Go to Settings and enter `Sci
 
 ## Data and access
 
-The existing `core.User` and `WatchHistory` tables are reused. Migration 0004 adds status and optional season, episode and resume-minute fields, plus owner-linked preferences and subscriptions. Existing rows derive status from the earlier Watch Later flag until edited. Watch-history writes always use the authenticated account. The users endpoint limits existing records to the current account. Anonymous writes are limited to registration. Public demo cards use fictional data.
+The existing `core.User` and `WatchHistory` tables are reused. Migration 0004 adds status and optional season, episode and resume-minute fields, plus owner-linked preferences and subscriptions. Existing rows derive status from the earlier Watch Later flag until edited. Watch-history writes always use the authenticated account. The users endpoint limits existing records to the current account. During the beta, account creation is limited to invited emails via the web form. The API cannot create beta accounts. In open local mode, anonymous writes are limited to registration. Public demo cards use fictional data.
 
 Renewals are manual dates and appear in-app for the next 30 days. Monthly equivalent is the annualized spend divided by 12. Each currency is reported separately and unknown prices are excluded. Viewing comparisons count completed entries for a matching service over 30 days.
 
@@ -55,6 +55,17 @@ Discovery is deterministic and uses a fictional catalog with example ratings and
 
 For an isolated hosted preview, configure a separate Postgres database and staging service from this branch. Set `DEBUG=false`, `DJANGO_SECRET_KEY`, `DATABASE_URL`, and `ALLOWED_HOSTS`. Set `TRUST_HTTPS_PROXY=true` only behind a trusted proxy that sets the HTTPS header. Use `CSRF_TRUSTED_ORIGINS` if legitimate POST requests originate across trusted origins. Same-origin pages need no CORS configuration. See `.env.example` for names and sample syntax. Environment variables are read from the process environment.
 
-Install dependencies and collect static assets at build time. Apply migrations once as a release step using `python manage.py migrate --noinput`, then serve with `gunicorn streamfolio.wsgi --bind 0.0.0.0:$PORT`. Verify HTTPS, static files, host settings, production security checks, private pages and account isolation against the staging database. The historical `render.yaml` uses an expiring free database and should be reviewed before application. Confirm the intended Render workspace and domain control before any production cutover. Preview checks used SQLite, so run the suite against staging Postgres before release. For production, also configure backups, account recovery, and abuse controls at the edge.
+Install dependencies and collect static assets at build time. Apply migrations once as a release step using `python manage.py migrate --noinput`, then serve with `gunicorn streamfolio.wsgi --bind 0.0.0.0:$PORT`. Verify HTTPS, static files, host settings, production security checks, private pages and account isolation against the staging database. The historical `render.yaml` uses an expiring free database and should be reviewed before application. Confirm the intended Render workspace and domain control before any production cutover. Preview checks used SQLite, so run the suite against staging Postgres before release. Before opening the beta, verify backups, account recovery email, and abuse controls at the edge.
 
 Before applying migrations to an existing database, take a restorable snapshot and verify it in staging. If the release needs a rollback, use a known-good revision with owner-scoped access or route traffic to maintenance. Do not redeploy the original public dashboard. Preserve the database and leave additive schema in place if compatible. Reversing migration 0004 drops newly added tables and fields, so export or snapshot that data before a schema rollback.
+
+
+## Beta operations
+
+The private beta highlights streaming costs, renewals and recent viewing. Discover's fictional catalog is omitted from beta navigation. No real streaming or financial account connection is required.
+
+1. Set `BETA_INVITE_ONLY=true` and use a dedicated Postgres database. Apply migrations through 0005. The temporary host supports `/health/` for uptime monitoring. If deployment injects `RENDER_EXTERNAL_HOSTNAME`, use that exact hostname in `ALLOWED_HOSTS` or pass it through when starting the app. Set the Render proxy trust flag only behind Render.
+2. Configure `SUPPORT_EMAIL` and a verified `DEFAULT_FROM_EMAIL` address. On free Render, common SMTP ports are blocked, so use `RESEND_API_KEY` for the documented HTTPS backend. For hosts allowing SMTP, use the `EMAIL_HOST` settings instead. Send one consented test reset to a controlled mailbox and complete the link before sharing invitations. Local debug recovery prints the link to the development console. [Render SMTP limits](https://render.com/articles/can-i-send-email-over-smtp-from-render) · [Resend API](https://resend.com/docs/api-reference/emails/send-email)
+3. Generate an invitation by connecting management commands to the beta database and running `python manage.py create_beta_invite viewer@example.test`. Send the public URL and unique code privately to that recipient. Codes expire after seven days by default and work once, for the bound email. Start with 5–10 intended viewers. Delete a synthetic test user's own account via Settings after hosted checks.
+4. For a backup drill, restore a dedicated copy or branch, run a synthetic data read against it, then verify the primary remains unchanged. Confirm the restore retention on the current database plan. Run a second deploy and check that a test subscription and watch entry remain. Keep synthetic test records separate from actual beta feedback.
+5. Use `python manage.py beta_report` for aggregate counts. The cohort is users with redeemed beta invitations. Activation counts current users with two or more subscriptions. Return activity counts an Overview visit on calendar days 1–7 after the first Overview visit. Renewal impact is optional self-reported feedback. Deleting an account removes its data and observations from these counts.

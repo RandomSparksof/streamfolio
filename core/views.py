@@ -2,18 +2,25 @@ from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
-from django.contrib.auth import login
+from django.conf import settings as app_settings
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import PasswordResetView
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from rest_framework import viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
+from .beta import invite_digest
 from .discovery import MODES, recommendations
-from .forms import PreferencesForm, SignupForm, SubscriptionForm, WatchForm
-from .models import Preferences, Subscription, User, WatchHistory
+from .forms import BetaFeedbackForm, DeleteAccountForm, PreferencesForm, SignupForm, SubscriptionForm, WatchForm
+from .models import BetaFeedback, BetaInvite, BetaVisit, Preferences, Subscription, User, WatchHistory
 from .serializers import UserSerializer, WatchHistorySerializer
 
 
@@ -21,14 +28,89 @@ def home(request):
     return render(request, "core/home.html")
 
 
+@never_cache
 def signup(request):
     if request.user.is_authenticated:
         return redirect("overview")
     form = SignupForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        login(request, form.save())
+        try:
+            with transaction.atomic():
+                if app_settings.BETA_INVITE_ONLY:
+                    now = timezone.now()
+                    claimed = BetaInvite.objects.filter(
+                        code_hash=invite_digest(form.cleaned_data["invite_code"]),
+                        email__iexact=form.cleaned_data["email"],
+                        redeemed_at__isnull=True, expires_at__gt=now,
+                    ).update(redeemed_at=now)
+                    if not claimed:
+                        form.add_error("invite_code", "This code is invalid, expired, used, or belongs to another email.")
+                if not form.errors:
+                    user = form.save()
+                    if app_settings.BETA_INVITE_ONLY:
+                        BetaInvite.objects.filter(
+                            code_hash=invite_digest(form.cleaned_data["invite_code"]),
+                        ).update(redeemed_by=user)
+        except IntegrityError:
+            form.add_error(None, "This username or email is already in use.")
+        if not form.errors:
+            login(request, user)
+            return redirect("overview")
+    return render(request, "core/auth.html", {
+        "form": form, "heading": "Create your account", "signup": True,
+        "invite_only": app_settings.BETA_INVITE_ONLY,
+    })
+
+
+class BetaPasswordResetView(PasswordResetView):
+    def dispatch(self, request, *args, **kwargs):
+        if not (app_settings.DEBUG or app_settings.EMAIL_HOST or app_settings.RESEND_API_KEY):
+            return render(request, "core/password_reset.html", {
+                "heading": "Account recovery",
+                "message": (
+                    "Contact beta support to recover your account." if app_settings.SUPPORT_EMAIL
+                    else "Password reset email is currently unavailable."
+                ),
+                "support_email": app_settings.SUPPORT_EMAIL,
+            }, status=503)
+        return super().dispatch(request, *args, **kwargs)
+
+
+def privacy(request):
+    return render(request, "core/privacy.html", {"support_email": app_settings.SUPPORT_EMAIL})
+
+
+def health(request):
+    return HttpResponse("ok", content_type="text/plain")
+
+
+@login_required
+@never_cache
+def account_delete(request):
+    form = DeleteAccountForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        if request.user.check_password(form.cleaned_data["password"]):
+            user = request.user
+            with transaction.atomic():
+                BetaInvite.objects.filter(email__iexact=user.email).delete()
+                user.delete()
+            logout(request)
+            return redirect("home")
+        form.add_error("password", "The password is incorrect.")
+    return render(request, "core/delete_account.html", {"form": form})
+
+
+@login_required
+def beta_feedback(request):
+    response = BetaFeedback.objects.filter(user=request.user).first()
+    form = BetaFeedbackForm(
+        request.POST if request.method == "POST" else None,
+        initial={"changed_renewal": "yes" if response.changed_renewal else "no"} if response else None,
+    )
+    if request.method == "POST" and form.is_valid():
+        BetaFeedback.objects.update_or_create(user=request.user, defaults=form.cleaned_data)
         return redirect("overview")
-    return render(request, "core/auth.html", {"form": form, "heading": "Create your account", "signup": True})
+    return render(request, "core/editor.html", {"form": form, "heading": "Beta feedback", "back": "overview"})
 
 
 def entries_for(user):
@@ -52,7 +134,12 @@ def due_soon(user):
 @login_required
 def overview(request):
     entries = entries_for(request.user)
+    plans = Subscription.objects.filter(user=request.user)
+    BetaVisit.objects.get_or_create(user=request.user, day=timezone.localdate())
     return render(request, "core/overview.html", {
+        "setup_services": plans.count(),
+        "setup_watched": entries.filter(status_filter("watched")).exists(),
+        "setup_review": plans.filter(price__isnull=False, renewal__isnull=False).exists(),
         "watching": entries.filter(status="watching").order_by("-watched_at")[:4],
         "planned": entries.filter(status_filter("planned")).count(),
         "completed": entries.filter(status_filter("watched")).count(),
@@ -94,7 +181,8 @@ def watch_edit(request, pk=None):
     form = WatchForm(
         request.POST if request.method == "POST" else None, instance=entry,
         initial={"status": entry.viewing_status} if entry else {
-            "title": request.GET.get("title", "")[:255], "status": "planned",
+            "title": request.GET.get("title", "")[:255],
+            "status": "watched" if request.GET.get("status") == "watched" else "planned",
         },
     )
     if request.method == "POST" and form.is_valid():
@@ -196,7 +284,7 @@ def settings(request):
         return redirect("settings")
     return render(request, "core/editor.html", {
         "form": form, "heading": "Settings", "description": "Your watch activity, notes, and subscriptions are private.",
-        "back": "overview",
+        "back": "overview", "show_account": True,
     })
 
 
@@ -204,7 +292,12 @@ class UserViewSet(viewsets.ModelViewSet):
     serializer_class = UserSerializer
 
     def get_permissions(self):
-        return [AllowAny()] if self.action == "create" else [IsAuthenticated()]
+        return [AllowAny()] if self.action == "create" and not app_settings.BETA_INVITE_ONLY else [IsAuthenticated()]
+
+    def create(self, request, *args, **kwargs):
+        if app_settings.BETA_INVITE_ONLY:
+            raise PermissionDenied("Beta registrations require an invitation through the website.")
+        return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
         return User.objects.filter(pk=self.request.user.pk)

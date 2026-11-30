@@ -10,4 +10,5 @@
 </form>
 {% if record %}<form class="remove" action="{% url delete_route record.pk %}" method="post">{% csrf_token %}<button class="danger">Delete this record</button></form>{% endif %}
 </section>
+{% if show_account %}<p><a href="{% url 'account-delete' %}">Delete my account</a></p>{% endif %}
 {% endblock %}

@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 
 from .models import Preferences, Subscription, User, WatchHistory
@@ -10,6 +11,31 @@ class SignupForm(UserCreationForm):
         fields = ("username", "email")
 
     email = forms.EmailField()
+    invite_code = forms.CharField(max_length=128, label="Invitation code")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not settings.BETA_INVITE_ONLY:
+            self.fields.pop("invite_code")
+        self.order_fields(("invite_code", "username", "email", "password1", "password2"))
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("An account already uses this email.")
+        return email
+
+
+class DeleteAccountForm(forms.Form):
+    password = forms.CharField(widget=forms.PasswordInput, label="Confirm your password")
+
+
+class BetaFeedbackForm(forms.Form):
+    changed_renewal = forms.TypedChoiceField(
+        label="Has StreamFolio changed a renewal decision for you?",
+        choices=(("yes", "Yes"), ("no", "No")),
+        coerce=lambda answer: answer == "yes",
+    )
 
 
 class WatchForm(forms.ModelForm):

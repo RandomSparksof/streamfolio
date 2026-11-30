@@ -1,10 +1,17 @@
 from datetime import timedelta
+from io import StringIO
+from urllib.parse import urlsplit
+from unittest.mock import patch
 
-from django.test import TestCase
+from django.core import mail
+from django.core.management import call_command
+
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Preferences, Subscription, User, WatchHistory
+from .beta import invite_digest
+from .models import BetaFeedback, BetaInvite, BetaVisit, Preferences, Subscription, User, WatchHistory
 
 
 class MVPTests(TestCase):
@@ -17,6 +24,7 @@ class MVPTests(TestCase):
             notes="Private owner note", watch_later=True, watched_at=timezone.now(),
         )
 
+    @override_settings(BETA_INVITE_ONLY=False)
     def test_public_home_and_signup(self):
         page = self.client.get(reverse("home"))
         self.assertContains(page, "Demo data")
@@ -115,3 +123,104 @@ class MVPTests(TestCase):
         self.assertEqual(self.client.get(delete).status_code, 405)
         self.assertRedirects(self.client.post(delete), reverse("subscriptions"))
         self.assertFalse(Subscription.objects.filter(pk=nord.pk).exists())
+
+
+@override_settings(BETA_INVITE_ONLY=True)
+class BetaTests(TestCase):
+    email = "viewer@example.test"
+    password = "New-viewer-password-55"
+
+    def issue_invite(self):
+        result = StringIO()
+        call_command("create_beta_invite", self.email, stdout=result)
+        return result.getvalue().strip()
+
+    def signup(self, code, **overrides):
+        fields = {
+            "username": "newviewer", "email": self.email, "invite_code": code,
+            "password1": self.password, "password2": self.password,
+        }
+        fields.update(overrides)
+        return self.client.post(reverse("signup"), fields)
+
+    def test_signup_requires_valid_unspent_invite_for_email(self):
+        code = self.issue_invite()
+        self.assertContains(self.signup("wrong"), "This code is invalid")
+        self.assertContains(self.signup(code, email="someone@example.test"), "This code is invalid")
+        self.assertRedirects(self.signup(code), reverse("overview"))
+        record = BetaInvite.objects.get(code_hash=invite_digest(code))
+        self.assertEqual(record.redeemed_by.email, self.email)
+        self.assertContains(self.client.get(reverse("overview")), "Set up your streaming overview")
+        self.assertNotContains(self.client.get(reverse("overview")), 'href="/dashboard/discover/"')
+        self.client.logout()
+        user = record.redeemed_by
+        user.email = "changed@example.test"
+        user.save()
+        self.assertContains(self.signup(code, username="another"), "This code is invalid")
+        second_code = self.issue_invite()
+        BetaInvite.objects.filter(code_hash=invite_digest(second_code)).update(expires_at=timezone.now())
+        self.assertContains(self.signup(second_code, username="another"), "This code is invalid")
+        self.assertIn(self.client.post("/api/users/", {
+            "username": "bypass", "email": "bypass@example.test", "password": "different-strong-password",
+        }).status_code, {401, 403})
+        self.assertFalse(User.objects.filter(username="bypass").exists())
+
+    @override_settings(EMAIL_HOST="test.invalid", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_recovery_changes_password_via_email(self):
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("overview"))
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post(reverse("password_reset"), {"email": self.email}),
+            reverse("password_reset_done"),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        link = next(line for line in mail.outbox[0].body.splitlines() if line.startswith("http"))
+        response = self.client.get(urlsplit(link).path, follow=True)
+        self.assertContains(response, "Choose a new password")
+        new_password = "Recovered-password-442!"
+        result = self.client.post(response.request["PATH_INFO"], {"new_password1": new_password, "new_password2": new_password})
+        self.assertRedirects(result, reverse("password_reset_complete"))
+        self.assertFalse(self.client.login(username="newviewer", password=self.password))
+        self.assertTrue(self.client.login(username="newviewer", password=new_password))
+
+    @override_settings(EMAIL_HOST="", RESEND_API_KEY="", SUPPORT_EMAIL="support@example.test")
+    def test_unconfigured_beta_does_not_claim_to_send_recovery_email(self):
+        self.assertContains(self.client.get(reverse("password_reset")), "Contact beta support", status_code=503)
+
+    def test_report_and_account_deletion(self):
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("overview"))
+        user = User.objects.get(email=self.email)
+        for service in ("One", "Two"):
+            Subscription.objects.create(service=service, user=user, cadence="monthly")
+        BetaVisit.objects.create(user=user, day=timezone.localdate() + timedelta(days=1))
+        self.client.post(reverse("beta-feedback"), {"changed_renewal": "yes"})
+        result = StringIO()
+        call_command("beta_report", stdout=result)
+        self.assertIn("Activated (2+ subscriptions) 1", result.getvalue())
+        self.assertIn("Returned on days 1–7 1", result.getvalue())
+        self.assertIn("Reported a renewal decision change 1", result.getvalue())
+        self.assertContains(self.client.post(reverse("account-delete"), {"password": "wrong"}), "The password is incorrect.")
+        self.assertRedirects(self.client.post(reverse("account-delete"), {"password": self.password}), reverse("home"))
+        for model in (User, Subscription, BetaFeedback, BetaVisit, BetaInvite):
+            self.assertFalse(model.objects.exists(), model.__name__)
+
+
+    @override_settings(
+        EMAIL_HOST="", RESEND_API_KEY="mock-key",
+        EMAIL_BACKEND="core.email_backend.ResendEmailBackend",
+        DEFAULT_FROM_EMAIL="StreamFolio <support@example.test>",
+    )
+    @patch("core.email_backend.requests.post")
+    def test_recovery_dispatches_through_https_backend(self, post):
+        post.return_value.status_code = 200
+        self.assertRedirects(self.signup(self.issue_invite()), reverse("overview"))
+        self.client.logout()
+        self.assertRedirects(
+            self.client.post(reverse("password_reset"), {"email": self.email}),
+            reverse("password_reset_done"),
+        )
+        endpoint = post.call_args.args[0]
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(endpoint, "https://api.resend.com/emails")
+        self.assertEqual(payload["to"], [self.email])
+        self.assertIn("/password/reset/", payload["text"])
