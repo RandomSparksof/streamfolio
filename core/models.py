@@ -1,4 +1,4 @@
-﻿from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
@@ -51,5 +51,35 @@ class WatchHistory(models.Model):
     would_recommend = models.BooleanField(default=False)
     watch_later = models.BooleanField(default=False)
 
+    status = models.CharField(max_length=12, choices=[
+        ("planned", "Watch later"), ("watching", "In progress"), ("watched", "Watched")
+    ], blank=True)
+    season = models.PositiveSmallIntegerField(null=True, blank=True)
+    episode = models.PositiveSmallIntegerField(null=True, blank=True)
+    resume_minutes = models.PositiveIntegerField(null=True, blank=True)
+
+    @property
+    def viewing_status(self):
+        return self.status or ("planned" if self.watch_later else "watched")
+
     def __str__(self):
         return f'{self.title} - {self.service_name}'
+
+
+class Subscription(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    service = models.CharField(max_length=100)
+    plan = models.CharField(max_length=100, blank=True)
+    price = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=[(c, c) for c in ("USD", "CAD", "GBP", "EUR", "AUD", "MXN", "JPY")], default="USD")
+    cadence = models.CharField(max_length=7, choices=[("monthly", "Monthly"), ("annual", "Annual")])
+    renewal = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["service", "pk"]
+
+
+class Preferences(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    genres = models.CharField(max_length=250, blank=True, help_text="Separate genres with commas.")
+    region = models.CharField(max_length=2, choices=[("US", "United States"), ("CA", "Canada"), ("GB", "United Kingdom")], default="US")

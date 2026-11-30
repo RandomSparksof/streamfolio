@@ -1,0 +1,19 @@
+{% extends "core/dashboard.html" %}
+{% block title %}Discover · StreamFolio{% endblock %}
+{% block content %}
+<div class="heading"><h1>Discover</h1><a href="{% url 'settings' %}">Edit preferences</a></div>
+<nav class="modes" aria-label="Recommendation mode">
+{% for key, detail in modes.items %}<a class="button secondary small" href="?mode={{ key }}" {% if mode == key %}aria-current="page"{% endif %}>{{ detail.0 }}</a>{% endfor %}
+</nav>
+<p>{{ description }}.</p>
+<p class="muted">Demo catalog · Fictional titles · Live availability unavailable for {{ region }}.</p>
+<div class="tiles catalog">
+{% for title in titles %}<article class="panel">
+<div class="title-art {{ title.palette }}" aria-hidden="true"></div>
+<h2>{{ title.title }}</h2><small>{{ title.kind }} · {{ title.genre }} · Demo title</small>
+<p>{{ title.reason }}</p><p>Availability unknown ({{ region }})</p>
+<a href="{% url 'watch-add' %}?title={{ title.title|urlencode }}">Add to watchlist</a>
+</article>
+{% empty %}<div class="panel"><p>No suggestions in this mode. Set genres such as Sci-fi, Comedy, or Drama in <a href="{% url 'settings' %}">Settings</a>, or try another mode.</p></div>{% endfor %}
+</div>
+{% endblock %}

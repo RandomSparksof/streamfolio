@@ -1,0 +1,13 @@
+{% extends "core/base.html" %}
+{% block title %}{{ heading }} · StreamFolio{% endblock %}
+{% block content %}
+<section class="auth panel">
+<h1>{{ heading }}</h1>
+<form method="post" class="stack">{% csrf_token %}{{ form.as_p }}
+{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+<button class="button">{{ heading }}</button>
+</form>
+{% if signup %}<p>Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+{% else %}<p>New to StreamFolio? <a href="{% url 'signup' %}">Create an account</a></p>{% endif %}
+</section>
+{% endblock %}

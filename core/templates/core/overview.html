@@ -1,0 +1,19 @@
+{% extends "core/dashboard.html" %}
+{% block title %}Overview · StreamFolio{% endblock %}
+{% block content %}
+<div class="heading"><h1>Overview</h1><a class="button" href="{% url 'watch-add' %}">Add a title</a></div>
+<div class="tiles">
+<a class="panel stat" href="{% url 'history' %}?status=planned">Watchlist<strong>{{ planned }}</strong></a>
+<a class="panel stat" href="{% url 'history' %}?status=watched">Watched<strong>{{ completed }}</strong></a>
+<a class="panel stat" href="{% url 'subscriptions' %}">Subscriptions<strong>Review renewals ↗</strong></a>
+</div>
+<section class="panel"><h2>Continue watching</h2>
+{% for entry in watching %}
+<div class="row"><div><strong>{{ entry.title }}</strong><small>{{ entry.service_name }}{% if entry.season != None %} · Season {{ entry.season }}{% endif %}{% if entry.episode != None %} · Episode {{ entry.episode }}{% endif %}{% if entry.resume_minutes != None %} · {{ entry.resume_minutes }} min{% endif %}</small></div><a href="{% url 'watch-edit' entry.pk %}">Update progress</a></div>
+{% empty %}<p>No titles in progress. <a href="{% url 'watch-add' %}">Log a watch</a> to save your place.</p>{% endfor %}
+</section>
+<section class="panel"><h2>Upcoming renewals</h2>
+{% for renewal in renewals %}<div class="row"><strong>{{ renewal.service }}</strong><a href="{% url 'subscription-edit' renewal.pk %}">{{ renewal.renewal|date:"M j, Y" }}</a></div>
+{% empty %}<p>No renewals in the next 30 days. <a href="{% url 'subscription-add' %}">Add a subscription</a>.</p>{% endfor %}
+</section>
+{% endblock %}

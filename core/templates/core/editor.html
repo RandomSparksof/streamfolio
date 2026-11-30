@@ -1,0 +1,13 @@
+{% extends "core/dashboard.html" %}
+{% block title %}{{ heading }} · StreamFolio{% endblock %}
+{% block content %}
+<a href="{% url back %}">← Back</a>
+<h1 class="page-heading">{{ heading }}</h1>
+{% if description %}<p>{{ description }}</p>{% endif %}
+<section class="panel editor">
+<form method="post" class="stack">{% csrf_token %}{{ form.as_p }}
+<button class="button">Save changes</button>
+</form>
+{% if record %}<form class="remove" action="{% url delete_route record.pk %}" method="post">{% csrf_token %}<button class="danger">Delete this record</button></form>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "core/base.html" %}
+{% block frame_class %}workspace{% endblock %}
+{% block navigation %}
+<aside class="sidebar">
+<nav aria-label="Dashboard">
+<a href="{% url 'overview' %}" {% if request.resolver_match.url_name == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+<a href="{% url 'discover' %}" {% if request.resolver_match.url_name == 'discover' %}aria-current="page"{% endif %}>Discover</a>
+<a href="{% url 'history' %}" {% if request.resolver_match.url_name == 'history' %}aria-current="page"{% endif %}>Watchlist &amp; history</a>
+<a href="{% url 'subscriptions' %}" {% if request.resolver_match.url_name == 'subscriptions' %}aria-current="page"{% endif %}>Subscriptions</a>
+<a href="{% url 'settings' %}" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+</nav>
+</aside>
+{% endblock %}

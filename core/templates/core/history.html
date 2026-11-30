@@ -1,0 +1,19 @@
+{% extends "core/dashboard.html" %}
+{% block title %}Watchlist &amp; history · StreamFolio{% endblock %}
+{% block content %}
+<div class="heading"><h1>Watchlist &amp; history</h1><a class="button" href="{% url 'watch-add' %}">Add a title</a></div>
+<form class="panel filters" method="get" aria-label="Filter watch history">
+<label>Title or genre<input name="q" value="{{ q }}" type="search" placeholder="Search titles"></label>
+<label>Service<input name="service" value="{{ service }}" placeholder="Any service"></label>
+<label>Status<select name="status"><option value="">All statuses</option>{% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Mood<select name="mood"><option value="">All moods</option>{% for value, label in moods %}<option value="{{ value }}" {% if mood == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Reaction<select name="reaction"><option value="">All reactions</option>{% for value, label in reactions %}<option value="{{ value }}" {% if reaction == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Sort<select name="sort"><option value="">Most recent</option><option value="title" {% if sort == 'title' %}selected{% endif %}>Title</option><option value="rating" {% if sort == 'rating' %}selected{% endif %}>Rating</option></select></label>
+<button class="button small">Apply</button><a href="{% url 'history' %}">Reset</a>
+</form>
+<section class="panel" aria-label="Watch entries">
+{% for entry in entries %}<article class="row"><div><strong>{{ entry.title }}</strong><small>{{ entry.service_name }} · {{ entry.get_content_type_display }} · {% if entry.status %}{{ entry.get_status_display }}{% elif entry.watch_later %}Watch later{% else %}Watched{% endif %}{% if entry.rating != None %} · {{ entry.rating }}/10{% endif %}</small>{% if entry.notes %}<p>{{ entry.notes|linebreaksbr }}</p>{% endif %}</div>
+<a href="{% url 'watch-edit' entry.pk %}">Edit<span class="sr-only"> {{ entry.title }}</span></a></article>
+{% empty %}<p>No titles match. <a href="{% url 'watch-add' %}">Add a title manually</a> or <a href="{% url 'history' %}">clear filters</a>.</p>{% endfor %}
+</section>
+{% endblock %}

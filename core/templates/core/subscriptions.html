@@ -1,0 +1,19 @@
+{% extends "core/dashboard.html" %}
+{% block title %}Subscriptions · StreamFolio{% endblock %}
+{% block content %}
+<div class="heading"><h1>Subscriptions</h1><a class="button" href="{% url 'subscription-add' %}">Add subscription</a></div>
+<section class="panel"><h2>Recurring spend</h2>
+{% for currency, monthly, annual in totals %}<div class="row"><strong>{{ currency }}</strong><span>{{ monthly }} / month · {{ annual }} / year</span></div>
+{% empty %}<p>Enter a subscription price to see recurring spend.</p>{% endfor %}
+{% if missing %}<p>{{ missing }} subscription{{ missing|pluralize }} with an unknown price excluded.</p>{% endif %}
+<p class="muted">Annual totals include monthly prices × 12 and yearly charges. Monthly equivalents divide the annual total by 12. Currencies are shown separately.</p>
+</section>
+<section class="panel"><h2>Renewals in the next 30 days</h2>
+{% for plan in renewals %}<div class="row"><strong>{{ plan.service }}</strong><span>{{ plan.renewal|date:"M j, Y" }}</span></div>
+{% empty %}<p>No upcoming renewals.</p>{% endfor %}
+</section>
+<section class="panel"><h2>Your services</h2>
+{% for plan in plans %}<div class="row"><div><strong>{{ plan.service }}{% if plan.plan %} · {{ plan.plan }}{% endif %}</strong><small>{% if plan.price != None %}{{ plan.currency }} {{ plan.price }} · {{ plan.get_cadence_display }}{% else %}Price unknown{% endif %} · {% if plan.renewal %}Renews {{ plan.renewal|date:"M j, Y" }}{% else %}Renewal date unknown{% endif %}</small><small>{{ plan.watches }} completed watch{{ plan.watches|pluralize:"es" }} logged in the past 30 days</small></div><a href="{% url 'subscription-edit' plan.pk %}">Edit<span class="sr-only"> {{ plan.service }}</span></a></div>
+{% empty %}<p>Add a streaming subscription to track its price and next renewal.</p>{% endfor %}
+</section>
+{% endblock %}
