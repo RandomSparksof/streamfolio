@@ -54,3 +54,23 @@ class HistoryImportTests(TestCase):
             "action": "cancel", "preview_id": newer.context["preview_id"],
         }), self.url)
         self.assertFalse(WatchHistory.objects.exists())
+
+    def test_paste_visible_history_with_no_file(self):
+        self.client.force_login(self.user)
+        text = "Viewing activity\n11/2/26\tNetflix Episode\nTuesday, November 3, 2026\nSecond Show\nThird Show"
+        preview = self.client.post(self.url, {"provider": "netflix", "history_text": text})
+        self.assertContains(preview, "3 new")
+        self.assertContains(preview, "2026-11-03")
+        self.assertFalse(WatchHistory.objects.exists())
+        self.assertRedirects(self.client.post(self.url, {
+            "action": "confirm", "preview_id": preview.context["preview_id"],
+        }), reverse("history"))
+        self.assertEqual(WatchHistory.objects.filter(user=self.user, service_name="Netflix").count(), 3)
+
+    def test_paste_undated_page_does_not_create_history(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.url, {
+            "provider": "disney-plus", "history_text": "Continue watching\nUndated Show",
+        })
+        self.assertContains(response, "No dated titles found")
+        self.assertFalse(WatchHistory.objects.exists())

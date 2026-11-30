@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from io import StringIO
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 
 from .models import WatchHistory
@@ -11,7 +12,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 5000
 
 PROVIDERS = {
-    "netflix": ("Netflix", "https://help.netflix.com/en/node/101917"),
+    "netflix": ("Netflix", "https://www.netflix.com/viewingactivity"),
     "prime-video": ("Prime Video", "https://www.primevideo.com/settings/watch-history"),
     "disney-plus": ("Disney+", "https://help.disneyplus.com/"),
     "hulu": ("Hulu", "https://help.hulu.com/"),
@@ -70,6 +71,52 @@ def review_history(upload, provider, today):
     if not rows:
         raise ValueError("No valid viewing rows were found in the file.")
     return rows, rejected, duplicates
+
+
+def _visible_date(text):
+    text = text.strip()
+    if "," in text and text.split(",", 1)[0] in (
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+    ):
+        text = text.split(",", 1)[1].strip()
+    for pattern in ("%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%B %d, %Y", "%b %d, %Y"):
+        try:
+            return datetime.strptime(text, pattern).date()
+        except ValueError:
+            continue
+    return None
+
+
+def review_pasted_history(text, provider, today):
+    if len(text) > 100_000 or "\x00" in text:
+        raise ValueError("Paste up to 100,000 characters of viewing history at a time.")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) > MAX_ROWS:
+        raise ValueError("Paste up to 5,000 lines at a time.")
+    buffer = StringIO(newline="")
+    writer = csv.writer(buffer)
+    writer.writerow(("Title", "Date"))
+    date_heading = None
+    ignored = 0
+    for line in lines:
+        columns = [column.strip() for column in line.split("\t") if column.strip()]
+        parsed = [(index, _visible_date(value)) for index, value in enumerate(columns)]
+        dates = [(index, value) for index, value in parsed if value]
+        if len(columns) == 1 and dates:
+            date_heading = dates[0][1]
+        elif len(dates) == 1 and len(columns) >= 2:
+            index, watched = dates[0]
+            title_columns = [value for offset, value in enumerate(columns) if offset != index]
+            writer.writerow((title_columns[0], watched.isoformat()))
+            ignored += len(title_columns) - 1
+        elif len(columns) == 1 and date_heading:
+            writer.writerow((columns[0], date_heading.isoformat()))
+        else:
+            ignored += 1
+    if buffer.getvalue() == "Title,Date\r\n":
+        raise ValueError("No dated titles found. Copy a title and date together, or place titles under a date heading.")
+    rows, rejected, duplicates = review_history(ContentFile(buffer.getvalue().encode()), provider, today)
+    return rows, rejected + ignored, duplicates
 
 
 def import_history(user, provider, rows):

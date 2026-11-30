@@ -17,18 +17,27 @@
 </section>
 {% else %}
 <section class="panel editor">
-<h2>Import a CSV</h2>
-<p><strong>Netflix:</strong> Open <a href="https://help.netflix.com/en/node/101917">Netflix’s viewing activity instructions</a>, sign in on Netflix, select your profile, and choose <strong>Download all</strong>.</p>
-<p><strong>Other services:</strong> Prepare a UTF-8 CSV with <code>Title,Date</code> columns. Use dates like <code>2026-11-30</code>. Select the service the rows came from.</p>
+<h2>Paste viewing history</h2>
+<p>Open your provider in another tab, sign in there, and copy the visible titles and dates from your viewing history. Paste them here and review the dated entries before saving.</p>
+<div class="actions">{% for id, provider in providers.items %}{% if id == "netflix" or id == "prime-video" %}<a href="{{ provider.1 }}" target="_blank" rel="noopener">{{ provider.0 }} history ↗</a>{% endif %}{% endfor %}</div>
+<form class="stack" method="post">{% csrf_token %}
+<p><label for="paste-provider">Streaming service</label><select id="paste-provider" name="provider">{% for id, provider in providers.items %}<option value="{{ id }}">{{ provider.0 }}</option>{% endfor %}</select></p>
+<p><label for="history-text">Copy and paste dated titles</label><textarea id="history-text" name="history_text" rows="6" maxlength="100000" required></textarea></p>
+<p class="muted">Copy the dates along with the titles. For plain text, put the date on its own line above the titles. Paste viewing entries only.</p>
+<button class="button">Preview pasted history</button>
+</form>
+</section>
+<details class="panel editor"><summary>Import a CSV instead</summary>
+<p>Netflix explains how to download <a href="https://help.netflix.com/en/node/101917">profile viewing activity</a>. For other services, prepare a UTF-8 CSV with <code>Title,Date</code> columns and ISO dates.</p>
 <form class="stack" enctype="multipart/form-data" method="post">{% csrf_token %}
 <p><label for="provider">Streaming service</label><select id="provider" name="provider">{% for id, provider in providers.items %}<option value="{{ id }}">{{ provider.0 }}</option>{% endfor %}</select></p>
 <p><label for="history-file">Viewing history CSV</label><input id="history-file" name="history_file" type="file" accept=".csv,text/csv" required></p>
-<button class="button">Preview import</button>
+<button class="button">Preview file</button>
 </form>
-</section>
-<section class="panel"><h2>Open your streaming service</h2>
-<p>Sign in directly with your provider to view its account information. Importing a file adds viewing records once. Automatic account sync is unavailable.</p>
-{% for id, provider in providers.items %}<div class="row"><a href="{{ provider.1 }}">{{ provider.0 }}</a></div>{% endfor %}
-</section>
+</details>
+<details class="panel"><summary>Other provider sites and help</summary>
+<p>Some providers show only recent titles or omit watch dates. You can <a href="{% url 'watch-add' %}">log titles individually</a> when the provider page has no dated history.</p>
+{% for id, provider in providers.items %}<div class="row"><a href="{{ provider.1 }}" target="_blank" rel="noopener">{{ provider.0 }}</a></div>{% endfor %}
+</details>
 {% endif %}
 {% endblock %}

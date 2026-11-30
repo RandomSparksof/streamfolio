@@ -23,7 +23,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from .beta import invite_digest
 from .discovery import MODES, recommendations
 from .forms import BetaFeedbackForm, DeleteAccountForm, PreferencesForm, SignupForm, SubscriptionForm, WatchForm
-from .history_import import PROVIDERS, import_history, review_history
+from .history_import import PROVIDERS, import_history, review_history, review_pasted_history
 from .models import BetaFeedback, BetaInvite, BetaVisit, Preferences, Subscription, User, WatchHistory
 from .release_calendar import REGIONS, TIME_ZONES, streaming_releases
 from .serializers import UserSerializer, WatchHistorySerializer
@@ -144,7 +144,7 @@ def streaming_services(request):
     if request.method == "POST":
         if request.POST.get("action") in {"confirm", "cancel"}:
             if not active or request.POST.get("preview_id") != active:
-                context["error"] = "This preview expired or was replaced. Upload the file again."
+                context["error"] = "This preview expired or was replaced. Paste the history or choose the file again."
                 return render(request, "core/streaming_services.html", context)
             review = cache.get(active) if active else None
             if request.POST.get("action") == "cancel":
@@ -153,7 +153,7 @@ def streaming_services(request):
                 request.session.pop("history_import_preview", None)
                 return redirect("streaming-services")
             if not review or review["user"] != request.user.pk:
-                context["error"] = "This preview expired. Upload the file again."
+                context["error"] = "This preview expired. Paste the history or choose the file again."
             else:
                 import_history(request.user, review["provider"], review["rows"])
                 cache.delete(active)
@@ -162,11 +162,18 @@ def streaming_services(request):
         else:
             provider = request.POST.get("provider", "")
             upload = request.FILES.get("history_file")
-            if provider not in PROVIDERS or upload is None:
-                context["error"] = "Select a streaming service and choose a CSV."
+            pasted = request.POST.get("history_text", "").strip()
+            if provider not in PROVIDERS or (upload is None and not pasted):
+                context["error"] = "Select a streaming service and paste viewing history or choose a CSV."
+            elif upload is not None and pasted:
+                context["error"] = "Choose pasted history or a CSV for each import."
             else:
                 try:
-                    rows, rejected, duplicates = review_history(upload, provider, timezone.localdate())
+                    today = timezone.localdate()
+                    if pasted:
+                        rows, rejected, duplicates = review_pasted_history(pasted, provider, today)
+                    else:
+                        rows, rejected, duplicates = review_history(upload, provider, today)
                 except ValueError as exc:
                     context["error"] = str(exc)
                 else:
