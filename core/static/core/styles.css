@@ -123,3 +123,12 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .provider-card { display: grid; gap: .3rem; margin: 0; text-decoration: none; }
 .provider-card:hover { border-color: var(--accent); }
 @media (max-width: 580px) { .onboard-previews { grid-template-columns: 1fr; } }
+
+.provider-dialog {
+  width: min(29rem, calc(100% - 2rem));
+  color: var(--text);
+  margin: auto;
+  box-shadow: 0 20px 65px #090714a8;
+}
+.provider-dialog::backdrop { background: #080711b0; }
+.provider-dialog .actions { margin-top: 1rem; }

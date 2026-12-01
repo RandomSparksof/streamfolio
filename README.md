@@ -76,4 +76,4 @@ The signed-in Calendar uses the [TVmaze streaming schedule](https://www.tvmaze.c
 
 ## Streaming setup
 
-New accounts land on Streaming services. The setup page can open Netflix, Prime Video, or Disney+ in the provider's own tab and explains the limits of the beta. The streaming links do not transfer viewing data. The public walkthrough uses screenshots recorded from the app with synthetic input fields and no viewer records. Watch records created by earlier versions remain available to their owners.
+New accounts land on Streaming services. The setup page opens Netflix, Prime Video, or Disney+ in a compact provider window where the browser supports it. The StreamFolio dialog offers a new-tab link as a fallback. The streaming links do not transfer viewing data. The public walkthrough uses screenshots recorded from the app with synthetic input fields and no viewer records. Watch records created by earlier versions remain available to their owners.

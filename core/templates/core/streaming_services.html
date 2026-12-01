@@ -1,14 +1,24 @@
 {% extends "core/dashboard.html" %}
+{% load static %}
 {% block title %}Streaming setup · StreamFolio{% endblock %}
 {% block content %}
 <div class="heading"><h1>Streaming setup</h1><a class="button secondary" href="{% url 'overview' %}">Go to dashboard</a></div>
 <p>Open the streaming service you already use. If it asks you to sign in, enter your credentials on that service’s website.</p>
 <section class="panel"><h2>Open a streaming service</h2>
-<p class="muted">Account linking is still in development. These links open your provider in a new tab. Viewing history stays with your provider.</p>
+<p class="muted">Account linking is still in development. Choose a service to open its sign-in window. Viewing history stays with your provider.</p>
 <div class="provider-grid">
-<a class="panel provider-card" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener noreferrer"><strong>Netflix</strong><span>Open Netflix ↗</span></a>
-<a class="panel provider-card" href="https://www.primevideo.com/settings/watch-history" target="_blank" rel="noopener noreferrer"><strong>Prime Video</strong><span>Open Prime Video ↗</span></a>
-<a class="panel provider-card" href="https://www.disneyplus.com/login" target="_blank" rel="noopener noreferrer"><strong>Disney+</strong><span>Open Disney+ ↗</span></a>
+<a class="panel provider-card" data-provider="Netflix" href="https://www.netflix.com/viewingactivity" target="_blank" rel="noopener noreferrer"><strong>Netflix</strong><span>Open Netflix ↗</span></a>
+<a class="panel provider-card" data-provider="Prime Video" href="https://www.primevideo.com/settings/watch-history" target="_blank" rel="noopener noreferrer"><strong>Prime Video</strong><span>Open Prime Video ↗</span></a>
+<a class="panel provider-card" data-provider="Disney+" href="https://www.disneyplus.com/login" target="_blank" rel="noopener noreferrer"><strong>Disney+</strong><span>Open Disney+ ↗</span></a>
 </div></section>
 <p>You can start with the <a href="{% url 'release-calendar' %}">release calendar</a> or <a href="{% url 'subscriptions' %}">track your subscriptions</a> while account linking is in development.</p>
+<dialog id="provider-sign-in" class="provider-dialog panel" aria-labelledby="provider-dialog-title" aria-describedby="provider-dialog-status">
+<h2 id="provider-dialog-title">Provider sign-in</h2>
+<p id="provider-dialog-status">Sign in on the provider’s site. If the window didn’t open, use the link below.</p>
+<div class="actions">
+<a class="button" id="provider-dialog-fallback" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>
+<form method="dialog"><button class="button secondary" autofocus>Back to StreamFolio</button></form>
+</div>
+</dialog>
+<script defer src="{% static 'core/provider-popup.js' %}"></script>
 {% endblock %}
