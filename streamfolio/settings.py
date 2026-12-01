@@ -13,7 +13,15 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("Set DJANGO_SECRET_KEY when DEBUG is disabled.")
     SECRET_KEY = "dev-only-streamfolio-local-secret-key-keep-out-of-production"
 
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = [
+    host.strip()
+    for variable, default in (
+        ("ALLOWED_HOSTS", "localhost,127.0.0.1"),
+        ("STREAMFOLIO_CUSTOM_HOSTS", ""),
+    )
+    for host in os.environ.get(variable, default).split(",")
+    if host.strip()
+]
 CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "").split()
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "overview"
